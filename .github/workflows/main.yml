@@ -1,0 +1,49 @@
+name: Build Sadaqah Jariyah APK
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Extract Android Project
+        run: unzip -o sadaqah_jariyah_android_apk.zip -x '.github/*'
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Set up Gradle 8.7
+        uses: gradle/actions/setup-gradle@v3
+        with:
+          gradle-version: '8.7'
+
+      - name: Bundle Offline Adhan MP3 Audio Files
+        run: |
+          mkdir -p app/src/main/res/raw
+          curl -fsSL "https://cdn.aladhan.com/audio/adhans/a9.mp3" -o app/src/main/res/raw/adhan_alafasy.mp3 || true
+          curl -fsSL "https://cdn.aladhan.com/audio/adhans/a4.mp3" -o app/src/main/res/raw/adhan_makkah.mp3 || true
+          curl -fsSL "https://cdn.aladhan.com/audio/adhans/a11-mansour-al-zahrani.mp3" -o app/src/main/res/raw/adhan_zahrani.mp3 || true
+          curl -fsSL "https://cdn.aladhan.com/audio/adhans/a1.mp3" -o app/src/main/res/raw/adhan_nafees.mp3 || true
+          curl -fsSL "https://islamdownload.net/wp-content/uploads-by-id/123801/fajr_128_44.mp3" -o app/src/main/res/raw/adhan_fajr.mp3 || true
+
+      - name: Build Debug APK
+        run: gradle assembleDebug --no-daemon
+
+      - name: Rename APK to SadaqahJariyah.apk
+        run: cp app/build/outputs/apk/debug/app-debug.apk SadaqahJariyah.apk
+
+      - name: Upload SadaqahJariyah.apk Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: SadaqahJariyah-APK
+          path: SadaqahJariyah.apk
+          retention-days: 90
