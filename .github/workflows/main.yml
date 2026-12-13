@@ -5,6 +5,9 @@ on:
     branches: [ main, master ]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -12,8 +15,11 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Extract Android Project
-        run: unzip -o sadaqah_jariyah_android_apk.zip -x '.github/*'
+      - name: Unzip Project Files
+        run: |
+          if [ -f sadaqah_jariyah_android_apk.zip ]; then
+            unzip -o sadaqah_jariyah_android_apk.zip
+          fi
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
@@ -35,11 +41,11 @@ jobs:
           curl -fsSL "https://cdn.aladhan.com/audio/adhans/a1.mp3" -o app/src/main/res/raw/adhan_nafees.mp3 || true
           curl -fsSL "https://islamdownload.net/wp-content/uploads-by-id/123801/fajr_128_44.mp3" -o app/src/main/res/raw/adhan_fajr.mp3 || true
 
-      - name: Build Debug APK
-        run: gradle assembleDebug --no-daemon
+      - name: Build Signed Release APK
+        run: gradle assembleRelease --no-daemon
 
       - name: Rename APK to SadaqahJariyah.apk
-        run: cp app/build/outputs/apk/debug/app-debug.apk SadaqahJariyah.apk
+        run: cp app/build/outputs/apk/release/app-release.apk SadaqahJariyah.apk
 
       - name: Upload SadaqahJariyah.apk Artifact
         uses: actions/upload-artifact@v4
@@ -47,3 +53,16 @@ jobs:
           name: SadaqahJariyah-APK
           path: SadaqahJariyah.apk
           retention-days: 90
+
+      - name: Publish Direct Download on GitHub Releases
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if gh release view latest >/dev/null 2>&1; then
+            gh release upload latest SadaqahJariyah.apk --clobber
+          else
+            gh release create latest SadaqahJariyah.apk \
+              --title "آخر إصدار — صدقة جارية" \
+              --notes "تحديث رسمي جاهز للتحميل والتثبيت المباشر من داخل التطبيق." \
+              --latest
+          fi
